@@ -1,0 +1,31 @@
+{
+  "name": "SIWARGA (Sistem Informasi Warga) — Perumahan Harmoni Asri",
+  "short_name": "SIWARGA",
+  "description": "Layanan Iuran IPL Digital, Administrasi Surat & Transparansi Kas Perumahan Harmoni Asri.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7f6",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon-brand-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-brand.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-brand-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
