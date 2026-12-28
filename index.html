@@ -14067,8 +14067,36 @@ window.CompPresensi = {
       <!-- RIWAYAT & REKAP PRESENSI -->
       <q-card flat class="surface-card">
         <q-card-section :class="$q.screen.lt.sm ? 'q-pa-sm' : 'q-pa-md'">
-          <div class="text-subtitle2 text-weight-bold text-grey-9 q-mb-sm">
-            {{ isPetugas ? 'Riwayat Presensi Saya' : 'Rekap & Log Presensi Petugas' }}
+          <div class="row items-center justify-between q-col-gutter-sm q-mb-sm">
+            <div class="col-12 col-sm-auto">
+              <div class="text-subtitle2 text-weight-bold text-grey-9">
+                {{ isPetugas ? 'Riwayat Presensi Saya' : 'Rekap & Log Presensi Petugas' }}
+              </div>
+            </div>
+            <div class="col-12 col-sm-auto row items-center q-gutter-xs no-print">
+              <q-btn-toggle
+                v-model="rekapViewMode"
+                dense unelevated no-caps size="sm"
+                toggle-color="teal-9"
+                color="grey-2"
+                text-color="grey-8"
+                :options="[
+                  { label: 'Per Hari & Shift', value: 'grouped', icon: 'view_agenda' },
+                  { label: 'Log Detail', value: 'detail', icon: 'table_rows' }
+                ]"
+                style="border: 1px solid #cbd5e1;"
+              />
+              <q-btn
+                v-if="groupedDailyPresensi.length"
+                outline dense no-caps size="sm"
+                color="green-8" icon="content_copy"
+                label="Salin Teks WA"
+                class="q-px-sm"
+                @click="copyRekapWa(null)"
+              >
+                <q-tooltip>Salin seluruh rekap per hari & shift untuk ditempel ke WhatsApp</q-tooltip>
+              </q-btn>
+            </div>
           </div>
 
           <!-- Kartu Ringkasan -->
@@ -14146,7 +14174,200 @@ window.CompPresensi = {
             <div class="text-subtitle2 text-grey-7 q-mt-sm">Belum ada catatan presensi pada bulan/filter ini.</div>
           </div>
 
-          <!-- Tampilan Kartu HP -->
+          <!-- Tampilan Rekap Dikelompokkan Per Hari & Shift (Default) -->
+          <div v-else-if="rekapViewMode === 'grouped'">
+            <!-- Ringkasan Kehadiran Per Petugas (Siap Evaluasi & Hitung Gaji Bulanan) -->
+            <div
+              v-if="perPetugasSummary.length"
+              class="q-mb-md rounded-borders bg-white overflow-hidden"
+              style="border: 1px solid #cbd5e1;"
+            >
+              <div
+                class="row items-center justify-between q-px-md q-py-sm cursor-pointer"
+                style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;"
+                @click="showPetugasRekap = !showPetugasRekap"
+              >
+                <div class="row items-center q-gutter-xs">
+                  <q-icon name="groups" size="18px" color="teal-9" />
+                  <span class="text-subtitle2 text-weight-bold text-grey-9">Ringkasan Kehadiran Per Petugas</span>
+                  <q-badge color="teal-9" class="q-px-sm">{{ perPetugasSummary.length }} petugas</q-badge>
+                </div>
+                <q-btn flat dense round size="sm" color="grey-7" :icon="showPetugasRekap ? 'expand_less' : 'expand_more'" />
+              </div>
+              <div v-show="showPetugasRekap" class="q-pa-sm" style="overflow-x: auto;">
+                <table class="full-width" style="border-collapse: collapse; font-size: 12.5px; min-width: 560px;">
+                  <thead>
+                    <tr style="background: #f1f5f9; color: #334155;">
+                      <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Nama Petugas</th>
+                      <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Unit</th>
+                      <th class="text-center q-pa-xs" style="border: 1px solid #e2e8f0;">Hadir (Rincian Shift)</th>
+                      <th class="text-center q-pa-xs" style="border: 1px solid #e2e8f0;">Pulang</th>
+                      <th class="text-center q-pa-xs" style="border: 1px solid #e2e8f0;">Total Jam Kerja</th>
+                      <th class="text-center q-pa-xs" style="border: 1px solid #e2e8f0;">Telat (&gt;15m)</th>
+                      <th class="text-center q-pa-xs" style="border: 1px solid #e2e8f0;">Status Pulang</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="p in perPetugasSummary" :key="p.key">
+                      <td class="q-pa-xs q-px-sm text-weight-bold text-grey-9" style="border: 1px solid #e2e8f0;">{{ p.nama }}</td>
+                      <td class="q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">
+                        <q-badge :color="p.unit_role === 'security' ? 'indigo-8' : 'teal-8'">{{ p.unit_label }}</q-badge>
+                      </td>
+                      <td class="text-center q-pa-xs mono-num" style="border: 1px solid #e2e8f0;">
+                        <span class="text-weight-bold text-teal-10">{{ p.hadir }}x</span>
+                        <span class="text-caption text-grey-7"> ({{ p.shiftBreakdown }})</span>
+                      </td>
+                      <td class="text-center q-pa-xs mono-num text-weight-bold text-grey-8" style="border: 1px solid #e2e8f0;">{{ p.pulang }}x</td>
+                      <td class="text-center q-pa-xs mono-num text-weight-bold text-indigo-10" style="border: 1px solid #e2e8f0;">{{ p.totalJamLabel }}</td>
+                      <td class="text-center q-pa-xs mono-num" style="border: 1px solid #e2e8f0;">
+                        <q-badge v-if="p.telatCount > 0" color="negative">{{ p.telatCount }}x</q-badge>
+                        <span v-else class="text-green-8">0</span>
+                      </td>
+                      <td class="text-center q-pa-xs" style="border: 1px solid #e2e8f0;">
+                        <q-badge v-if="p.lupaPulangCount > 0" color="negative">{{ p.lupaPulangCount }} belum pulang</q-badge>
+                        <q-badge v-else-if="p.sedangTugasCount > 0" color="blue-7">Sedang bertugas</q-badge>
+                        <span v-else class="text-green-8 text-weight-medium">Lengkap</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Kartu Rekap Harian Per Shift -->
+            <div class="row q-col-gutter-md">
+              <div
+                v-for="grp in groupedDailyPresensi"
+                :key="grp.key"
+                class="col-12 col-md-6"
+              >
+                <div class="full-height column rounded-borders bg-white overflow-hidden" style="border: 1px solid #cbd5e1;">
+                  <!-- Header Hari, Tanggal - Shift -->
+                  <div class="row no-wrap items-center justify-between q-px-md q-py-sm" style="background: #f0fdfa; border-bottom: 1px solid #99f6e4;">
+                    <div class="row items-center q-gutter-xs">
+                      <q-icon name="event_note" size="18px" color="teal-9" />
+                      <span class="text-subtitle2 text-weight-bolder text-teal-10">{{ grp.headerTitle }}</span>
+                    </div>
+                    <div class="row no-wrap items-center q-gutter-xs no-print">
+                      <q-badge color="teal-9" class="q-px-sm">{{ grp.total }} log</q-badge>
+                      <q-btn
+                        flat dense round size="sm"
+                        color="green-8" icon="content_copy"
+                        @click="copyRekapWa(grp)"
+                      >
+                        <q-tooltip>Salin teks rekap grup ini ke WhatsApp</q-tooltip>
+                      </q-btn>
+                    </div>
+                  </div>
+
+                  <!-- Isi Masuk & Pulang -->
+                  <div class="col q-pa-sm q-pa-sm-md">
+                    <div class="row q-col-gutter-sm">
+                      <!-- Kolom Masuk -->
+                      <div class="col-12 col-sm-6">
+                        <div class="full-height q-pa-sm rounded-borders" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a;">
+                          <div class="row items-center justify-between q-mb-xs">
+                            <span class="text-caption text-weight-bolder text-green-10">Masuk</span>
+                            <q-badge color="positive" rounded>{{ grp.masuk.length }}</q-badge>
+                          </div>
+                          <div v-if="!grp.masuk.length" class="text-caption text-grey-6 text-italic q-py-xs">- Belum ada</div>
+                          <div v-else class="column q-gutter-y-xs">
+                            <div
+                              v-for="r in grp.masuk"
+                              :key="r.id"
+                              class="row no-wrap items-center justify-between q-px-xs q-py-xs rounded-borders bg-white"
+                              style="border: 1px solid #dcfce7;"
+                            >
+                              <div class="col cursor-pointer" @click="openSelfiePreview(r)">
+                                <div class="text-body2 text-weight-bold leading-tight" :class="(r._meta && r._meta.lateMin > 0) ? 'text-negative' : 'text-grey-9'">
+                                  - {{ r.nama_petugas }}
+                                </div>
+                                <div class="text-caption mono-num" :class="(r._meta && r._meta.lateMin > 0) ? 'text-negative text-weight-bold' : 'text-green-9'" style="font-size: 11px;">
+                                  {{ shortTimeWib(r.waktu_wib) }} WIB
+                                  <span v-if="r._meta && r._meta.lateMin > 0"> · Telat +{{ formatDurationHM(r._meta.lateMin) }}</span>
+                                  <span v-if="gpsConfig.enabled && r.status_lokasi === 'Di Luar Area'" class="text-deep-orange-9 text-weight-bold"> · Luar Area</span>
+                                </div>
+                                <div v-if="r.catatan" class="text-caption text-grey-7 text-italic" style="font-size: 11px;">
+                                  Catatan: {{ r.catatan }}
+                                </div>
+                              </div>
+                              <div class="col-auto row no-wrap items-center no-print">
+                                <q-btn flat dense round size="xs" color="teal-9" icon="photo_camera" @click="openSelfiePreview(r)">
+                                  <q-tooltip>Lihat Selfie ({{ r.foto_size_kb || 0 }} KB)</q-tooltip>
+                                </q-btn>
+                                <q-btn v-if="canDelete" flat dense round size="xs" color="negative" icon="delete" @click="deletePresensi(r)">
+                                  <q-tooltip>Hapus Presensi</q-tooltip>
+                                </q-btn>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Kolom Pulang -->
+                      <div class="col-12 col-sm-6">
+                        <div class="full-height q-pa-sm rounded-borders" style="background: #fff7ed; border: 1px solid #fed7aa; border-left: 4px solid #ea580c;">
+                          <div class="row items-center justify-between q-mb-xs">
+                            <span class="text-caption text-weight-bolder text-deep-orange-10">Pulang</span>
+                            <q-badge color="deep-orange-7" rounded>{{ grp.keluar.length }}</q-badge>
+                          </div>
+                          <div v-if="!grp.keluar.length && !grp.pendingPulang.length" class="text-caption text-grey-6 text-italic q-py-xs">- Belum ada</div>
+                          <div v-else class="column q-gutter-y-xs">
+                            <div
+                              v-for="r in grp.keluar"
+                              :key="r.id"
+                              class="row no-wrap items-center justify-between q-px-xs q-py-xs rounded-borders bg-white"
+                              style="border: 1px solid #ffedd5;"
+                            >
+                              <div class="col cursor-pointer" @click="openSelfiePreview(r)">
+                                <div class="text-body2 text-weight-bold text-grey-9 leading-tight">
+                                  - {{ r.nama_petugas }}
+                                </div>
+                                <div class="text-caption text-deep-orange-9 mono-num" style="font-size: 11px;">
+                                  {{ formatItemTimeLabel(r, grp.tanggal) }}
+                                  <span v-if="r._meta && r._meta.durationMin > 0" class="text-indigo-9 text-weight-bold"> · {{ formatDurationHM(r._meta.durationMin) }}</span>
+                                  <span v-if="gpsConfig.enabled && r.status_lokasi === 'Di Luar Area'" class="text-negative text-weight-bold"> · Luar Area</span>
+                                </div>
+                                <div v-if="r.catatan" class="text-caption text-grey-7 text-italic" style="font-size: 11px;">
+                                  Catatan: {{ r.catatan }}
+                                </div>
+                              </div>
+                              <div class="col-auto row no-wrap items-center no-print">
+                                <q-btn flat dense round size="xs" color="teal-9" icon="photo_camera" @click="openSelfiePreview(r)">
+                                  <q-tooltip>Lihat Selfie ({{ r.foto_size_kb || 0 }} KB)</q-tooltip>
+                                </q-btn>
+                                <q-btn v-if="canDelete" flat dense round size="xs" color="negative" icon="delete" @click="deletePresensi(r)">
+                                  <q-tooltip>Hapus Presensi</q-tooltip>
+                                </q-btn>
+                              </div>
+                            </div>
+                            <!-- Status Sedang Bertugas / Belum Absen Pulang -->
+                            <div
+                              v-for="p in grp.pendingPulang"
+                              :key="'pend-' + p.id"
+                              class="q-px-xs q-py-xs rounded-borders"
+                              :style="p.status === 'missing'
+                                ? 'background: #fef2f2; border: 1px dashed #fca5a5;'
+                                : 'background: #eff6ff; border: 1px dashed #93c5fd;'"
+                            >
+                              <div class="text-caption text-weight-bold" :class="p.status === 'missing' ? 'text-negative' : 'text-blue-9'">
+                                - {{ p.nama_petugas }}
+                              </div>
+                              <div class="text-caption" :class="p.status === 'missing' ? 'text-negative' : 'text-blue-8'" style="font-size: 11px;">
+                                {{ p.status === 'missing' ? 'Belum absen pulang' : 'Sedang bertugas' }}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tampilan Kartu HP (Mode Log Detail) -->
           <div v-else-if="$q.screen.lt.md" class="column q-gutter-y-sm">
             <div
               v-for="r in filteredList"
@@ -14774,6 +14995,26 @@ window.CompPresensi = {
     }
 
     async function openSelfieDialog(jenis) {
+      // Saat Absen Pulang, otomatis cocokkan shift dengan absen Masuk terakhir petugas tsb (dalam 24 jam)
+      if (jenis === 'Pulang') {
+        const targetNamaKey = String((props.user && props.user.nama) || '').trim().toLowerCase();
+        const nowWibMs = Date.now() + (7 * 3600 * 1000);
+        let matchedShift = '';
+        let latestMasukTs = -1;
+        list.value.forEach(r => {
+          if (String(r.jenis || '').toLowerCase() !== 'masuk') return;
+          if (String(r.nama_petugas || '').trim().toLowerCase() !== targetNamaKey) return;
+          const ts = toRecordTimestamp(r.tanggal, r.waktu_wib);
+          const diff = nowWibMs - ts;
+          if (diff >= 0 && diff <= 24 * 3600 * 1000 && ts > latestMasukTs) {
+            latestMasukTs = ts;
+            matchedShift = String(r.shift || '').trim();
+          }
+        });
+        if (matchedShift && shiftOptions.includes(matchedShift)) {
+          selectedShift.value = matchedShift;
+        }
+      }
       captureJenis.value = jenis;
       captureCatatan.value = '';
       capturedPreview.value = '';
@@ -15060,6 +15301,394 @@ window.CompPresensi = {
       });
     });
 
+    const rekapViewMode = ref('grouped');
+    const showPetugasRekap = ref(true);
+
+    const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    function formatShortDateSlash(dateStr) {
+      const s = String(dateStr || '').trim();
+      const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (mIso) return mIso[3] + '/' + mIso[2] + '/' + mIso[1].slice(2);
+      const mId = s.match(/^(\d{2})-(\d{2})-(\d{4})/);
+      if (mId) return mId[1] + '/' + mId[2] + '/' + mId[3].slice(2);
+      return SiwargaAPI.formatDateID(s) || s || '-';
+    }
+
+    function formatDayNameID(dateStr) {
+      const mIso = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!mIso) return '';
+      const d = new Date(Date.UTC(parseInt(mIso[1], 10), parseInt(mIso[2], 10) - 1, parseInt(mIso[3], 10)));
+      return HARI_ID[d.getUTCDay()] || '';
+    }
+
+    function formatPeriodeLabelID(ym) {
+      const m = String(ym || '').trim().match(/^(\d{4})-(\d{2})/);
+      if (!m) return ym || 'Semua Periode';
+      const idx = parseInt(m[2], 10) - 1;
+      return (BULAN_ID[idx] || m[2]) + ' ' + m[1];
+    }
+
+    function formatLongDateID(dateStr) {
+      const mIso = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!mIso) return SiwargaAPI.formatDateID(dateStr);
+      const idx = parseInt(mIso[2], 10) - 1;
+      return parseInt(mIso[3], 10) + ' ' + (BULAN_ID[idx] || mIso[2]) + ' ' + mIso[1];
+    }
+
+    function formatDurationHM(totalMinutes) {
+      const mins = Math.round(Number(totalMinutes) || 0);
+      if (mins <= 0) return '-';
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      if (h === 0) return m + 'm';
+      if (m === 0) return h + 'j';
+      return h + 'j ' + m + 'm';
+    }
+
+    function calcLateMinutes(shiftRaw, waktuWib) {
+      const sl = String(shiftRaw || '').toLowerCase();
+      const mTime = String(waktuWib || '').trim().match(/^(\d{1,2}):(\d{2})/);
+      if (!mTime) return 0;
+      let hh = parseInt(mTime[1], 10);
+      const mm = parseInt(mTime[2], 10);
+      let schedMin = null;
+      if (sl.includes('malam')) {
+        schedMin = 20 * 60; // 20:00
+        if (hh < 5) hh += 24;
+      } else if (sl.includes('pagi') || sl.includes('reguler') || sl.includes('kebersihan')) {
+        schedMin = 8 * 60; // 08:00
+      } else {
+        return 0;
+      }
+      const diff = (hh * 60 + mm) - schedMin;
+      return diff > 15 ? diff : 0; // toleransi 15 menit
+    }
+
+    function formatShiftHeading(shiftRaw) {
+      const s = String(shiftRaw || '').trim();
+      if (!s) return 'Shift Reguler';
+      const sl = s.toLowerCase();
+      if (sl.startsWith('shift ') || sl.startsWith('petugas ')) return s;
+      if (sl.includes('kebersihan')) return 'Petugas ' + s;
+      return 'Shift ' + s;
+    }
+
+    function shiftSortRank(shiftRaw) {
+      const sl = String(shiftRaw || '').toLowerCase();
+      if (sl.includes('pagi')) return 1;
+      if (sl.includes('reguler')) return 2;
+      if (sl.includes('kebersihan')) return 3;
+      if (sl.includes('siang')) return 4;
+      if (sl.includes('malam')) return 5;
+      return 9;
+    }
+
+    function shortTimeWib(t) {
+      const s = String(t || '').trim();
+      return s.length >= 5 ? s.substring(0, 5) : (s || '-');
+    }
+
+    function toRecordTimestamp(dateStr, timeStr) {
+      const mDate = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!mDate) return 0;
+      const mTime = String(timeStr || '00:00:00').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+      const hh = mTime ? parseInt(mTime[1], 10) : 0;
+      const mm = mTime ? parseInt(mTime[2], 10) : 0;
+      const ss = (mTime && mTime[3]) ? parseInt(mTime[3], 10) : 0;
+      return Date.UTC(parseInt(mDate[1], 10), parseInt(mDate[2], 10) - 1, parseInt(mDate[3], 10), hh, mm, ss);
+    }
+
+    function shiftIsoDateDays(dateStr, deltaDays) {
+      const m = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return dateStr;
+      const d = new Date(Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10) + deltaDays));
+      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+    }
+
+    function formatItemTimeLabel(r, groupTanggal) {
+      const base = shortTimeWib(r.waktu_wib) + ' WIB';
+      if (r.tanggal && groupTanggal && r.tanggal !== groupTanggal) {
+        return base + ' · ' + formatShortDateSlash(r.tanggal).slice(0, 5);
+      }
+      return base;
+    }
+
+    function inferPulangFallbackTarget(r) {
+      const tgl = String(r.tanggal || '').trim() || '0000-00-00';
+      const unit = String(r.unit_role || '').toLowerCase();
+      const shiftRaw = String(r.shift || '').trim();
+      const mHour = String(r.waktu_wib || '').trim().match(/^(\d{1,2}):/);
+      const hour = mHour ? parseInt(mHour[1], 10) : -1;
+      if (unit === 'kebersihan' || shiftRaw.toLowerCase().includes('kebersihan')) {
+        return { tanggal: tgl, shift: shiftRaw || 'Reguler' };
+      }
+      if (hour >= 4 && hour <= 11) {
+        return { tanggal: shiftIsoDateDays(tgl, -1), shift: 'Malam' };
+      }
+      if (hour >= 15 && hour <= 23) {
+        return { tanggal: tgl, shift: shiftRaw.toLowerCase().includes('reguler') ? 'Reguler' : 'Pagi' };
+      }
+      return { tanggal: tgl, shift: shiftRaw || 'Reguler' };
+    }
+
+    const presensiAnalytics = computed(() => {
+      const nowWibMs = Date.now() + (7 * 3600 * 1000);
+      const allSorted = list.value.slice().sort((a, b) =>
+        toRecordTimestamp(a.tanggal, a.waktu_wib) - toRecordTimestamp(b.tanggal, b.waktu_wib)
+      );
+      const unpairedMasuk = new Map();
+      const targetById = new Map();
+      const metaById = new Map();
+
+      allSorted.forEach(r => {
+        const pk = String(r.nama_petugas || r.username || '').trim().toLowerCase();
+        const ts = toRecordTimestamp(r.tanggal, r.waktu_wib);
+        const isMasuk = String(r.jenis || '').toLowerCase() === 'masuk';
+        if (isMasuk) {
+          const target = {
+            tanggal: String(r.tanggal || '').trim() || '0000-00-00',
+            shift: String(r.shift || 'Reguler').trim() || 'Reguler'
+          };
+          targetById.set(r.id, target);
+          const lateMin = calcLateMinutes(target.shift, r.waktu_wib);
+          const ageMs = nowWibMs - ts;
+          const mMeta = {
+            hasPulang: false,
+            durationMin: 0,
+            lateMin,
+            masukTs: ts,
+            statusPulang: ageMs > (14 * 3600 * 1000) ? 'missing' : 'active'
+          };
+          metaById.set(r.id, mMeta);
+          if (!unpairedMasuk.has(pk)) unpairedMasuk.set(pk, []);
+          unpairedMasuk.get(pk).push({ id: r.id, ts, target, meta: mMeta });
+        } else {
+          const queue = unpairedMasuk.get(pk) || [];
+          let matchedIdx = -1;
+          for (let i = queue.length - 1; i >= 0; i--) {
+            const diff = ts - queue[i].ts;
+            if (diff > 0 && diff <= 24 * 3600 * 1000) {
+              matchedIdx = i;
+              break;
+            }
+          }
+          if (matchedIdx !== -1) {
+            const matched = queue[matchedIdx];
+            const durMin = Math.max(1, Math.round((ts - matched.ts) / 60000));
+            matched.meta.hasPulang = true;
+            matched.meta.durationMin = durMin;
+            matched.meta.statusPulang = 'done';
+            targetById.set(r.id, matched.target);
+            metaById.set(r.id, { durationMin: durMin, matchedMasukId: matched.id, isPulang: true });
+            queue.splice(matchedIdx, 1);
+          } else {
+            targetById.set(r.id, inferPulangFallbackTarget(r));
+            metaById.set(r.id, { durationMin: 0, isPulang: true });
+          }
+        }
+      });
+
+      const map = new Map();
+      const ptMap = new Map();
+      let totalMasuk = 0, totalPulang = 0, totalTelat = 0, totalLupaPulang = 0, totalSedangTugas = 0;
+
+      filteredList.value.forEach(r => {
+        const resolved = targetById.get(r.id) || {
+          tanggal: String(r.tanggal || '').trim() || '0000-00-00',
+          shift: String(r.shift || 'Reguler').trim() || 'Reguler'
+        };
+        const meta = metaById.get(r.id) || {};
+        const enriched = Object.assign({}, r, { _meta: meta });
+
+        const tgl = resolved.tanggal;
+        const shiftRaw = resolved.shift;
+        const key = tgl + '||' + shiftRaw.toLowerCase();
+        if (!map.has(key)) {
+          const dayName = formatDayNameID(tgl);
+          const shortDate = formatShortDateSlash(tgl);
+          const shiftLabel = formatShiftHeading(shiftRaw);
+          map.set(key, {
+            key,
+            tanggal: tgl,
+            dayName,
+            shortDate,
+            shiftRaw,
+            shiftLabel,
+            headerTitle: (dayName ? (dayName + ', ') : '') + shortDate + ' - ' + shiftLabel,
+            masuk: [],
+            keluar: [],
+            pendingPulang: [],
+            total: 0
+          });
+        }
+        const g = map.get(key);
+        const isMasuk = String(r.jenis || '').toLowerCase() === 'masuk';
+        if (isMasuk) {
+          g.masuk.push(enriched);
+          totalMasuk++;
+        } else {
+          g.keluar.push(enriched);
+          totalPulang++;
+        }
+        g.total++;
+
+        const pk = String(r.nama_petugas || r.username || '').trim().toLowerCase();
+        if (!ptMap.has(pk)) {
+          ptMap.set(pk, {
+            key: pk,
+            nama: r.nama_petugas || r.username || '-',
+            unit_role: r.unit_role || 'security',
+            unit_label: r.unit_label || (r.unit_role === 'kebersihan' ? 'Petugas Kebersihan' : 'Security'),
+            hadir: 0,
+            pulang: 0,
+            pagi: 0,
+            malam: 0,
+            reguler: 0,
+            kebersihan: 0,
+            lainnya: 0,
+            totalMenit: 0,
+            telatCount: 0,
+            lupaPulangCount: 0,
+            sedangTugasCount: 0
+          });
+        }
+        const p = ptMap.get(pk);
+        if (isMasuk) {
+          p.hadir++;
+          const sl = String(shiftRaw || '').toLowerCase();
+          if (sl.includes('pagi')) p.pagi++;
+          else if (sl.includes('malam')) p.malam++;
+          else if (sl.includes('kebersihan')) p.kebersihan++;
+          else if (sl.includes('reguler')) p.reguler++;
+          else p.lainnya++;
+          if (meta.lateMin > 0) {
+            p.telatCount++;
+            totalTelat++;
+          }
+          if (!meta.hasPulang) {
+            if (meta.statusPulang === 'missing') {
+              p.lupaPulangCount++;
+              totalLupaPulang++;
+            } else {
+              p.sedangTugasCount++;
+              totalSedangTugas++;
+            }
+          }
+        } else {
+          p.pulang++;
+          if (meta.durationMin > 0) p.totalMenit += meta.durationMin;
+        }
+      });
+
+      const groups = Array.from(map.values());
+      groups.forEach(g => {
+        g.masuk.sort((a, b) => toRecordTimestamp(a.tanggal, a.waktu_wib) - toRecordTimestamp(b.tanggal, b.waktu_wib));
+        g.keluar.sort((a, b) => toRecordTimestamp(a.tanggal, a.waktu_wib) - toRecordTimestamp(b.tanggal, b.waktu_wib));
+        g.pendingPulang = g.masuk
+          .filter(r => r._meta && !r._meta.hasPulang)
+          .map(r => ({
+            id: r.id,
+            nama_petugas: r.nama_petugas,
+            status: r._meta.statusPulang || 'active'
+          }));
+      });
+      groups.sort((a, b) => {
+        if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal);
+        const ra = shiftSortRank(a.shiftRaw);
+        const rb = shiftSortRank(b.shiftRaw);
+        if (ra !== rb) return ra - rb;
+        return a.shiftLabel.localeCompare(b.shiftLabel);
+      });
+
+      const perPetugas = Array.from(ptMap.values()).map(p => {
+        const parts = [];
+        if (p.reguler > 0) parts.push(p.reguler + ' Reguler');
+        if (p.pagi > 0) parts.push(p.pagi + ' Pagi');
+        if (p.malam > 0) parts.push(p.malam + ' Malam');
+        if (p.kebersihan > 0) parts.push(p.kebersihan + ' Kebersihan');
+        if (p.lainnya > 0) parts.push(p.lainnya + ' Lainnya');
+        return Object.assign({}, p, {
+          shiftBreakdown: parts.length ? parts.join(', ') : '-',
+          totalJamLabel: formatDurationHM(p.totalMenit)
+        });
+      }).sort((a, b) => {
+        if (a.unit_role !== b.unit_role) return a.unit_role === 'security' ? -1 : 1;
+        if (b.hadir !== a.hadir) return b.hadir - a.hadir;
+        return a.nama.localeCompare(b.nama);
+      });
+
+      return {
+        groups,
+        perPetugas,
+        totals: {
+          sesi: groups.length,
+          masuk: totalMasuk,
+          pulang: totalPulang,
+          telat: totalTelat,
+          lupaPulang: totalLupaPulang,
+          sedangTugas: totalSedangTugas
+        }
+      };
+    });
+
+    const groupedDailyPresensi = computed(() => presensiAnalytics.value.groups);
+    const perPetugasSummary = computed(() => presensiAnalytics.value.perPetugas);
+
+    function formatGroupTextBlock(g) {
+      const lines = [g.headerTitle, 'Masuk'];
+      if (g.masuk.length) {
+        g.masuk.forEach(r => {
+          const late = (r._meta && r._meta.lateMin > 0) ? (' · Telat +' + formatDurationHM(r._meta.lateMin)) : '';
+          lines.push('- ' + r.nama_petugas + ' (' + formatItemTimeLabel(r, g.tanggal) + late + ')');
+          if (r.catatan) lines.push('  Catatan: ' + r.catatan);
+        });
+      } else {
+        lines.push('- (Belum ada)');
+      }
+      lines.push('Pulang');
+      if (g.keluar.length || g.pendingPulang.length) {
+        g.keluar.forEach(r => {
+          const dur = (r._meta && r._meta.durationMin > 0) ? (' · ' + formatDurationHM(r._meta.durationMin)) : '';
+          lines.push('- ' + r.nama_petugas + ' (' + formatItemTimeLabel(r, g.tanggal) + dur + ')');
+          if (r.catatan) lines.push('  Catatan: ' + r.catatan);
+        });
+        g.pendingPulang.forEach(p => {
+          lines.push('- ' + p.nama_petugas + ' (' + (p.status === 'missing' ? 'Belum absen pulang' : 'Sedang bertugas') + ')');
+        });
+      } else {
+        lines.push('- (Belum ada)');
+      }
+      return lines.join('\n');
+    }
+
+    async function copyRekapWa(singleGroup) {
+      const targets = singleGroup ? [singleGroup] : groupedDailyPresensi.value;
+      if (!targets.length) return;
+      const cfg = props.settings || {};
+      const namaLingk = String(cfg.nama_lingkungan || 'SIWARGA').trim();
+      const header = singleGroup ? '' : ('*REKAP PRESENSI PETUGAS · ' + namaLingk + '*\nPeriode: ' + formatPeriodeLabelID(filterBulan.value) + '\n\n');
+      const text = header + targets.map(formatGroupTextBlock).join('\n\n');
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        $q.notify({ type: 'positive', message: singleGroup ? ('Rekap "' + singleGroup.headerTitle + '" disalin untuk WhatsApp!') : 'Seluruh rekap per hari & shift berhasil disalin untuk WhatsApp!' });
+      } catch (e) {
+        $q.notify({ type: 'negative', message: 'Gagal menyalin teks ke clipboard.' });
+      }
+    }
+
     const summary = computed(() => {
       let masuk = 0, pulang = 0, dalamArea = 0, luarArea = 0, security = 0, kebersihan = 0;
       filteredList.value.forEach(r => {
@@ -15129,28 +15758,97 @@ window.CompPresensi = {
         const cfg = props.settings || {};
         const namaRt = String(cfg.nama_rt || 'RT 001 / RW 001').trim();
         const namaLingk = String(cfg.nama_lingkungan || 'Perumahan Harmoni Asri').trim();
+        const periodeLabel = formatPeriodeLabelID(filterBulan.value);
+        const cetakLabel = formatLongDateID(getLocalTodayStr()) + ' ' + liveClockText.value.substring(0, 5) + ' WIB';
         const fileBase = 'Rekap_Presensi_Petugas_SIWARGA_' + (filterBulan.value || getLocalTodayStr());
-        const aoa = [
-          ['REKAP PRESENSI SECURITY & PETUGAS KEBERSIHAN'],
-          [namaRt + ' · ' + namaLingk + ' | Periode: ' + (filterBulan.value || 'Semua') + ' | Dicetak: ' + SiwargaAPI.formatDateID(getLocalTodayStr())],
+
+        // Sheet 1: Ringkasan Kehadiran Per Petugas (Evaluasi & Gaji Bulanan)
+        const aoaPetugas = [
+          ['RINGKASAN KEHADIRAN PER PETUGAS (SECURITY & PETUGAS KEBERSIHAN)'],
+          [namaRt + ' · ' + namaLingk + ' | Periode: ' + periodeLabel + ' | Dicetak: ' + cetakLabel],
+          [],
+          ['No', 'Nama Petugas', 'Unit', 'Total Hadir', 'Rincian Shift', 'Total Pulang', 'Total Jam Kerja', 'Telat (>15m)', 'Belum Absen Pulang', 'Sedang Bertugas']
+        ];
+        perPetugasSummary.value.forEach((p, idx) => {
+          aoaPetugas.push([
+            idx + 1, p.nama, p.unit_label, p.hadir, p.shiftBreakdown, p.pulang,
+            p.totalJamLabel, p.telatCount, p.lupaPulangCount, p.sedangTugasCount
+          ]);
+        });
+
+        // Sheet 2: Rekap Dikelompokkan Per Hari & Shift
+        const aoaGrouped = [
+          ['REKAP PRESENSI HARIAN PER SHIFT (SECURITY & PETUGAS KEBERSIHAN)'],
+          [namaRt + ' · ' + namaLingk + ' | Periode: ' + periodeLabel + ' | Dicetak: ' + cetakLabel],
+          [],
+          ['No', 'Hari', 'Tanggal', 'Shift', 'Grup Hari & Shift', 'Masuk', 'Jml Masuk', 'Pulang', 'Durasi Kerja', 'Jml Pulang']
+        ];
+        groupedDailyPresensi.value.forEach((g, idx) => {
+          const masukLines = g.masuk.map(r => {
+            const late = (r._meta && r._meta.lateMin > 0) ? (' · Telat +' + formatDurationHM(r._meta.lateMin)) : '';
+            const cat = r.catatan ? ('\n  Catatan: ' + r.catatan) : '';
+            return '- ' + r.nama_petugas + ' (' + formatItemTimeLabel(r, g.tanggal) + late + ')' + cat;
+          });
+          const pulangLines = [];
+          const durasiLines = [];
+          g.keluar.forEach(r => {
+            const cat = r.catatan ? ('\n  Catatan: ' + r.catatan) : '';
+            pulangLines.push('- ' + r.nama_petugas + ' (' + formatItemTimeLabel(r, g.tanggal) + ')' + cat);
+            durasiLines.push((r._meta && r._meta.durationMin > 0 ? formatDurationHM(r._meta.durationMin) : '-') + (r.catatan ? '\n' : ''));
+          });
+          g.pendingPulang.forEach(p => {
+            pulangLines.push('- ' + p.nama_petugas + ' (' + (p.status === 'missing' ? 'Belum absen pulang' : 'Sedang bertugas') + ')');
+            durasiLines.push(p.status === 'missing' ? '-' : 'Berjalan');
+          });
+          aoaGrouped.push([
+            idx + 1,
+            g.dayName || '-',
+            g.shortDate,
+            g.shiftLabel,
+            g.headerTitle,
+            masukLines.length ? masukLines.join('\n') : '-',
+            g.masuk.length,
+            pulangLines.length ? pulangLines.join('\n') : '-',
+            durasiLines.length ? durasiLines.join('\n') : '-',
+            g.keluar.length
+          ]);
+        });
+
+        // Sheet 3: Log Detail Kronologis
+        const aoaDetail = [
+          ['LOG DETAIL PRESENSI SECURITY & PETUGAS KEBERSIHAN'],
+          [namaRt + ' · ' + namaLingk + ' | Periode: ' + periodeLabel + ' | Dicetak: ' + cetakLabel],
           [],
           ['No', 'Tanggal', 'Jam WIB', 'Nama Petugas', 'Username', 'Unit', 'Jenis', 'Shift', 'Status Lokasi GPS', 'Jarak (m)', 'Koordinat', 'Ukuran Foto (KB)', 'Catatan']
         ];
         filteredList.value.forEach((r, idx) => {
-          aoa.push([
+          aoaDetail.push([
             idx + 1, SiwargaAPI.formatDateID(r.tanggal), r.waktu_wib, r.nama_petugas, r.username,
             r.unit_label, r.jenis, r.shift, r.status_lokasi, r.jarak_meter === '' ? '-' : r.jarak_meter,
             (r.gps_lat && r.gps_lng) ? (r.gps_lat + ', ' + r.gps_lng) : '-', r.foto_size_kb || 0, r.catatan || ''
           ]);
         });
+
         if (window.XLSX && window.XLSX.utils && window.XLSX.writeFile) {
           const wb = window.XLSX.utils.book_new();
-          const ws = window.XLSX.utils.aoa_to_sheet(aoa);
-          ws['!cols'] = [{ wch: 5 }, { wch: 15 }, { wch: 10 }, { wch: 24 }, { wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 10 }, { wch: 16 }, { wch: 10 }, { wch: 22 }, { wch: 14 }, { wch: 28 }];
-          ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 12 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 12 } }];
-          window.XLSX.utils.book_append_sheet(wb, ws, 'Rekap Presensi');
+
+          const wsPetugas = window.XLSX.utils.aoa_to_sheet(aoaPetugas);
+          wsPetugas['!cols'] = [{ wch: 5 }, { wch: 24 }, { wch: 20 }, { wch: 12 }, { wch: 26 }, { wch: 12 }, { wch: 16 }, { wch: 13 }, { wch: 18 }, { wch: 16 }];
+          wsPetugas['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } }];
+          window.XLSX.utils.book_append_sheet(wb, wsPetugas, 'Ringkasan Petugas');
+
+          const wsGroup = window.XLSX.utils.aoa_to_sheet(aoaGrouped);
+          wsGroup['!cols'] = [{ wch: 5 }, { wch: 10 }, { wch: 11 }, { wch: 28 }, { wch: 42 }, { wch: 36 }, { wch: 11 }, { wch: 32 }, { wch: 14 }, { wch: 11 }];
+          wsGroup['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 9 } }];
+          window.XLSX.utils.book_append_sheet(wb, wsGroup, 'Rekap Per Hari');
+
+          const wsDetail = window.XLSX.utils.aoa_to_sheet(aoaDetail);
+          wsDetail['!cols'] = [{ wch: 5 }, { wch: 15 }, { wch: 10 }, { wch: 24 }, { wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 22 }, { wch: 16 }, { wch: 10 }, { wch: 22 }, { wch: 14 }, { wch: 28 }];
+          wsDetail['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 12 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: 12 } }];
+          window.XLSX.utils.book_append_sheet(wb, wsDetail, 'Log Detail');
+
           window.XLSX.writeFile(wb, fileBase + '.xlsx');
-          $q.notify({ type: 'positive', message: 'File Excel "' + fileBase + '.xlsx" berhasil diunduh!' });
+          $q.notify({ type: 'positive', message: 'File Excel "' + fileBase + '.xlsx" (3 Sheet: Ringkasan Petugas, Rekap Per Hari, Log Detail) berhasil diunduh!' });
         } else {
           throw new Error('Library Excel tidak dapat dimuat.');
         }
@@ -15172,50 +15870,278 @@ window.CompPresensi = {
           await loadExtScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
         }
         const jsPDF = window.jspdf.jsPDF;
-        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
         const cfg = props.settings || {};
         const namaRt = String(cfg.nama_rt || 'RT 001 / RW 001').trim();
         const namaLingk = String(cfg.nama_lingkungan || 'Perumahan Harmoni Asri').trim();
+        const kota = String(cfg.kota || '').trim();
+        const ketuaRtName = String(cfg.ketua_rt || '').trim();
+        const periodeLabel = formatPeriodeLabelID(filterBulan.value);
+        const unitFilterLabel = filterUnit.value === 'security' ? 'Security' : (filterUnit.value === 'kebersihan' ? 'Petugas Kebersihan' : 'Semua Unit');
+        const tglCetakPanjang = formatLongDateID(getLocalTodayStr());
+        const jamCetakWib = liveClockText.value ? liveClockText.value.substring(0, 5) : '';
+        const totals = presensiAnalytics.value.totals;
 
+        // Kop Laporan Resmi
         doc.setFillColor(15, 118, 110);
-        doc.rect(0, 0, pageW, 22, 'F');
+        doc.rect(0, 0, pageW, 23, 'F');
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(13);
+        doc.setFontSize(12.5);
         doc.text('REKAP PRESENSI SECURITY & PETUGAS KEBERSIHAN', 12, 10);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8.5);
-        doc.text('SIWARGA · ' + namaRt + ' · ' + namaLingk + ' | Periode: ' + (filterBulan.value || 'Semua'), 12, 16.5);
+        doc.text('SIWARGA · ' + namaRt + ' · ' + namaLingk, 12, 16.5);
+
+        // Bar Informasi Periode, Tanggal Cetak, & Ringkasan Angka
+        doc.setFillColor(240, 253, 250);
+        doc.setDrawColor(153, 246, 228);
+        doc.roundedRect(12, 26, pageW - 24, 12.5, 1.5, 1.5, 'FD');
+        doc.setTextColor(17, 94, 89);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text('Periode: ' + periodeLabel + '   |   Unit: ' + unitFilterLabel + '   |   Dicetak: ' + tglCetakPanjang + (jamCetakWib ? (', ' + jamCetakWib + ' WIB') : ''), 15, 30.8);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(51, 65, 85);
+        doc.setFontSize(7.8);
+        doc.text(
+          'Ringkasan: ' + totals.sesi + ' Sesi Shift  ·  ' + totals.masuk + ' Masuk  ·  ' + totals.pulang + ' Pulang  ·  ' +
+          totals.telat + ' Telat (>15m)  ·  ' + totals.sedangTugas + ' Sedang Bertugas  ·  ' + totals.lupaPulang + ' Belum Absen Pulang',
+          15, 35.8
+        );
+
+        // Bagian A: Rekap Presensi Harian Per Shift
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 118, 110);
+        doc.text('A. REKAP PRESENSI HARIAN PER SHIFT', 12, 44.5);
+
+        const formatMasukCell = (g) => {
+          if (!g.masuk || !g.masuk.length) return '-';
+          return g.masuk.map(r => {
+            const late = (r._meta && r._meta.lateMin > 0) ? (' · Telat +' + formatDurationHM(r._meta.lateMin)) : '';
+            const flag = (gpsConfig.enabled && r.status_lokasi === 'Di Luar Area') ? ' [Luar Area]' : '';
+            const cat = r.catatan ? ('\n  Catatan: ' + r.catatan) : '';
+            return '- ' + r.nama_petugas + ' (' + formatItemTimeLabel(r, g.tanggal) + late + ')' + flag + cat;
+          }).join('\n');
+        };
+
+        const formatPulangCell = (g) => {
+          const lines = [];
+          (g.keluar || []).forEach(r => {
+            const flag = (gpsConfig.enabled && r.status_lokasi === 'Di Luar Area') ? ' [Luar Area]' : '';
+            const cat = r.catatan ? ('\n  Catatan: ' + r.catatan) : '';
+            lines.push('- ' + r.nama_petugas + ' (' + formatItemTimeLabel(r, g.tanggal) + ')' + flag + cat);
+          });
+          (g.pendingPulang || []).forEach(p => {
+            lines.push('- ' + p.nama_petugas + ' (' + (p.status === 'missing' ? 'Belum absen pulang' : 'Sedang bertugas') + ')');
+          });
+          return lines.length ? lines.join('\n') : '-';
+        };
+
+        const formatDurasiCell = (g) => {
+          const lines = [];
+          (g.keluar || []).forEach(r => {
+            const dur = (r._meta && r._meta.durationMin > 0) ? formatDurationHM(r._meta.durationMin) : '-';
+            lines.push(dur + (r.catatan ? '\n ' : ''));
+          });
+          (g.pendingPulang || []).forEach(p => {
+            lines.push(p.status === 'missing' ? '-' : 'Berjalan');
+          });
+          return lines.length ? lines.join('\n') : '-';
+        };
 
         doc.autoTable({
-          startY: 27,
-          margin: { left: 12, right: 12, bottom: 14 },
-          head: [['No', 'Tanggal', 'Jam WIB', 'Nama Petugas', 'Unit', 'Jenis', 'Shift', 'Status GPS', 'Jarak', 'Catatan']],
-          body: filteredList.value.map((r, i) => [
-            i + 1, SiwargaAPI.formatDateID(r.tanggal), r.waktu_wib, r.nama_petugas,
-            r.unit_label, r.jenis, r.shift, r.status_lokasi,
-            r.jarak_meter === '' ? '-' : (r.jarak_meter + ' m'), r.catatan || '-'
+          startY: 47,
+          margin: { left: 12, right: 12, bottom: 16 },
+          head: [['No', 'Hari, Tanggal & Shift', 'Masuk', 'Pulang', 'Durasi']],
+          body: groupedDailyPresensi.value.map((g, i) => [
+            i + 1,
+            g.headerTitle,
+            formatMasukCell(g),
+            formatPulangCell(g),
+            formatDurasiCell(g)
           ]),
           theme: 'grid',
-          styles: { fontSize: 8, cellPadding: 2, textColor: [30, 41, 59] },
-          headStyles: { fillColor: [15, 118, 110], textColor: [255, 255, 255], fontStyle: 'bold' },
+          styles: { fontSize: 8, cellPadding: 2.4, textColor: [30, 41, 59], valign: 'top', lineColor: [203, 213, 225], lineWidth: 0.25 },
+          headStyles: { fillColor: [15, 118, 110], textColor: [255, 255, 255], fontStyle: 'bold', valign: 'middle' },
+          columnStyles: {
+            0: { cellWidth: 8, halign: 'center' },
+            1: { cellWidth: 46, fontStyle: 'bold', textColor: [17, 94, 89] },
+            2: { cellWidth: 58 },
+            3: { cellWidth: 49 },
+            4: { cellWidth: 25, halign: 'center', fontStyle: 'bold', textColor: [49, 46, 129] }
+          },
+          willDrawCell: (data) => {
+            if (data.section === 'body' && (data.column.index === 2 || data.column.index === 3 || data.column.index === 4)) {
+              const joined = (data.cell.text || []).join('\n');
+              if (joined.includes('Telat +') || joined.includes('Belum absen pulang') || joined.includes('Sedang bertugas') || joined.includes('Berjalan')) {
+                data.cell._customLines = data.cell.text.slice();
+                data.cell.text = [];
+              }
+            }
+          },
+          didDrawCell: (data) => {
+            if (data.section === 'body' && data.cell._customLines && data.cell._customLines.length) {
+              const lines = data.cell._customLines;
+              const fontSizePt = data.cell.styles.fontSize || 8;
+              const fontSizeMm = fontSizePt / doc.internal.scaleFactor;
+              const lineHeightMm = fontSizeMm * doc.getLineHeightFactor();
+              const padTop = data.cell.padding('top');
+              const padLeft = data.cell.padding('left');
+              const isCentered = data.cell.styles.halign === 'center';
+              const textX = isCentered ? (data.cell.x + data.cell.width / 2) : (data.cell.x + padLeft);
+              let y = data.cell.y + padTop + fontSizeMm * 0.85;
+              let prevRed = false;
+
+              doc.setFontSize(fontSizePt);
+              lines.forEach((ln) => {
+                const s = String(ln || '');
+                const isNewBullet = s.startsWith('- ');
+                const isNote = s.trimStart().startsWith('Catatan:');
+                const hasRed = s.includes('Telat +') || s.includes('Belum absen pulang');
+                const hasBlue = s.includes('Sedang bertugas') || s.trim() === 'Berjalan';
+
+                let useRed = hasRed || (!isNewBullet && !isNote && prevRed);
+                if (useRed) {
+                  doc.setTextColor(220, 38, 38);
+                  doc.setFont('helvetica', 'bold');
+                } else if (hasBlue) {
+                  doc.setTextColor(37, 99, 235);
+                  doc.setFont('helvetica', 'italic');
+                } else if (isNote) {
+                  doc.setTextColor(100, 116, 139);
+                  doc.setFont('helvetica', 'italic');
+                } else if (data.column.index === 4) {
+                  doc.setTextColor(49, 46, 129);
+                  doc.setFont('helvetica', 'bold');
+                } else {
+                  doc.setTextColor(30, 41, 59);
+                  doc.setFont('helvetica', 'normal');
+                }
+                doc.text(s, textX, y, isCentered ? { align: 'center' } : undefined);
+                prevRed = useRed;
+                y += lineHeightMm;
+              });
+              doc.setTextColor(30, 41, 59);
+              doc.setFont('helvetica', 'normal');
+            }
+          },
           alternateRowStyles: { fillColor: [248, 250, 252] }
         });
 
+        // Bagian B: Ringkasan Kehadiran Per Petugas
+        let nextY = (doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : 80) + 8;
+        if (nextY + 28 > pageH - 16) {
+          doc.addPage();
+          nextY = 18;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 118, 110);
+        doc.text('B. RINGKASAN KEHADIRAN PER PETUGAS', 12, nextY);
+
+        let sumMenitAll = 0;
+        perPetugasSummary.value.forEach(p => { sumMenitAll += (p.totalMenit || 0); });
+        const petugasRows = perPetugasSummary.value.map((p, i) => [
+          i + 1,
+          p.nama,
+          p.unit_label,
+          p.hadir + 'x (' + p.shiftBreakdown + ')',
+          p.pulang + 'x',
+          p.totalJamLabel,
+          p.telatCount > 0 ? (p.telatCount + 'x') : '0',
+          p.lupaPulangCount > 0 ? (p.lupaPulangCount + ' belum pulang') : (p.sedangTugasCount > 0 ? 'Sedang tugas' : 'Lengkap')
+        ]);
+        petugasRows.push([
+          '', 'TOTAL KESELURUHAN', perPetugasSummary.value.length + ' Petugas',
+          totals.masuk + 'x Masuk', totals.pulang + 'x', formatDurationHM(sumMenitAll),
+          totals.telat + 'x', totals.lupaPulang > 0 ? (totals.lupaPulang + ' belum pulang') : 'OK'
+        ]);
+
+        doc.autoTable({
+          startY: nextY + 2.5,
+          margin: { left: 12, right: 12, bottom: 16 },
+          head: [['No', 'Nama Petugas', 'Unit', 'Hadir (Rincian Shift)', 'Pulang', 'Total Jam', 'Telat', 'Status Pulang']],
+          body: petugasRows,
+          theme: 'grid',
+          styles: { fontSize: 8, cellPadding: 2.2, textColor: [30, 41, 59], valign: 'middle', lineColor: [203, 213, 225], lineWidth: 0.25 },
+          headStyles: { fillColor: [15, 118, 110], textColor: [255, 255, 255], fontStyle: 'bold' },
+          columnStyles: {
+            0: { cellWidth: 9, halign: 'center' },
+            1: { cellWidth: 33, fontStyle: 'bold' },
+            2: { cellWidth: 27 },
+            3: { cellWidth: 38 },
+            4: { cellWidth: 14, halign: 'center' },
+            5: { cellWidth: 21, halign: 'center', fontStyle: 'bold' },
+            6: { cellWidth: 13, halign: 'center' },
+            7: { cellWidth: 31, halign: 'center' }
+          },
+          didParseCell: (data) => {
+            if (data.section !== 'body') return;
+            const isTotalRow = data.row.index === petugasRows.length - 1;
+            const valStr = String(data.cell.raw || '').trim();
+            if (isTotalRow) {
+              data.cell.styles.fillColor = [240, 253, 250];
+              data.cell.styles.fontStyle = 'bold';
+              data.cell.styles.textColor = [17, 94, 89];
+            }
+            if (data.column.index === 6 && valStr !== '0' && valStr !== '0x') {
+              data.cell.styles.textColor = [220, 38, 38];
+              data.cell.styles.fontStyle = 'bold';
+            }
+            if (data.column.index === 7) {
+              if (valStr.toLowerCase().includes('belum pulang')) {
+                data.cell.styles.textColor = [220, 38, 38];
+                data.cell.styles.fontStyle = 'bold';
+              } else if (valStr.toLowerCase().includes('sedang tugas')) {
+                data.cell.styles.textColor = [37, 99, 235];
+              }
+            }
+          },
+          alternateRowStyles: { fillColor: [248, 250, 252] }
+        });
+
+        // Blok Tanda Tangan Resmi Pengurus
+        let sigY = (doc.lastAutoTable && doc.lastAutoTable.finalY ? doc.lastAutoTable.finalY : nextY + 30) + 12;
+        if (sigY + 34 > pageH - 14) {
+          doc.addPage();
+          sigY = 22;
+        }
+        const leftCenterX = 52;
+        const rightCenterX = pageW - 52;
+        doc.setTextColor(30, 41, 59);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.text(kota ? (kota + ', ' + tglCetakPanjang) : tglCetakPanjang, rightCenterX, sigY, { align: 'center' });
+        doc.text('Disusun oleh,', leftCenterX, sigY + 5, { align: 'center' });
+        doc.text('Mengetahui,', rightCenterX, sigY + 5, { align: 'center' });
+        doc.setFont('helvetica', 'bold');
+        doc.text('Sie Keamanan / Kebersihan', leftCenterX, sigY + 10, { align: 'center' });
+        doc.text('Ketua ' + namaRt, rightCenterX, sigY + 10, { align: 'center' });
+
+        doc.setFont('helvetica', 'bold');
+        doc.text('( ........................................ )', leftCenterX, sigY + 29, { align: 'center' });
+        doc.text(ketuaRtName ? ('( ' + ketuaRtName + ' )') : '( ........................................ )', rightCenterX, sigY + 29, { align: 'center' });
+
         const totalPages = doc.internal.getNumberOfPages();
+        const footerLeft = gpsConfig.enabled
+          ? ('SIWARGA · Laporan Resmi Presensi · GPS: ' + gpsConfig.label + ' (Radius ' + gpsConfig.radius_m + ' m)')
+          : ('SIWARGA · Laporan Resmi Presensi · Periode ' + periodeLabel);
         for (let i = 1; i <= totalPages; i++) {
           doc.setPage(i);
+          doc.setFont('helvetica', 'normal');
           doc.setFontSize(7.5);
           doc.setTextColor(100, 116, 139);
-          doc.text('SIWARGA · Titik GPS: ' + gpsConfig.label + ' (Radius ' + gpsConfig.radius_m + ' m)', 12, pageH - 6);
+          doc.text(footerLeft, 12, pageH - 6);
           doc.text('Halaman ' + i + ' dari ' + totalPages, pageW - 12, pageH - 6, { align: 'right' });
         }
 
-        const pdfName = 'Rekap_Presensi_Petugas_SIWARGA_' + (filterBulan.value || getLocalTodayStr()) + '.pdf';
+        const pdfName = 'Rekap_Presensi_Harian_SIWARGA_' + (filterBulan.value || getLocalTodayStr()) + '.pdf';
         doc.save(pdfName);
-        $q.notify({ type: 'positive', message: 'File PDF "' + pdfName + '" berhasil diunduh!' });
+        $q.notify({ type: 'positive', message: 'Laporan PDF "' + pdfName + '" berhasil diunduh!' });
       } catch (err) {
         $q.notify({ type: 'negative', message: 'Gagal export PDF: ' + ((err && err.message) || err) });
       } finally {
@@ -15250,7 +16176,7 @@ window.CompPresensi = {
       openSelfieDialog, captureFromVideo, triggerNativeCamera, onNativeCameraPicked, retakeSelfie, stopCameraStream, submitPresensi,
       previewDialog, previewItem, previewLoading, previewDataUrl, previewError, openSelfiePreview,
       gpsConfigDialog, savingGpsConfig, detectingPin, gpsForm, openGpsConfigDialog, fillGpsConfigFromCurrentLocation, saveGpsConfig,
-      filteredList, summary, tableColumns, lokasiColor, lokasiIcon,
+      filteredList, rekapViewMode, showPetugasRekap, groupedDailyPresensi, perPetugasSummary, shortTimeWib, formatItemTimeLabel, formatDurationHM, copyRekapWa, summary, tableColumns, lokasiColor, lokasiIcon,
       loadPresensi, deletePresensi, exportPresensiExcel, exportPresensiPdf,
       formatDateID: SiwargaAPI.formatDateID
     };
