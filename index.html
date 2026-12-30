@@ -14183,19 +14183,65 @@ window.CompPresensi = {
               style="border: 1px solid #cbd5e1;"
             >
               <div
-                class="row items-center justify-between q-px-md q-py-sm cursor-pointer"
+                class="row no-wrap items-center justify-between q-px-sm q-px-sm-md q-py-sm cursor-pointer"
                 style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;"
                 @click="showPetugasRekap = !showPetugasRekap"
               >
-                <div class="row items-center q-gutter-xs">
-                  <q-icon name="groups" size="18px" color="teal-9" />
+                <div class="col row items-center q-gutter-xs" style="min-width: 0;">
+                  <q-icon name="groups" size="18px" color="teal-9" class="col-auto" />
                   <span class="text-subtitle2 text-weight-bold text-grey-9">Ringkasan Kehadiran Per Petugas</span>
                   <q-badge color="teal-9" class="q-px-sm">{{ perPetugasSummary.length }} petugas</q-badge>
                 </div>
-                <q-btn flat dense round size="sm" color="grey-7" :icon="showPetugasRekap ? 'expand_less' : 'expand_more'" />
+                <div class="col-auto">
+                  <q-btn flat dense round size="sm" color="grey-7" :icon="showPetugasRekap ? 'expand_less' : 'expand_more'" />
+                </div>
               </div>
-              <div v-show="showPetugasRekap" class="q-pa-sm" style="overflow-x: auto;">
-                <table class="full-width" style="border-collapse: collapse; font-size: 12.5px; min-width: 560px;">
+              <div v-show="showPetugasRekap" :class="$q.screen.lt.md ? 'q-pa-xs' : 'q-pa-sm'" style="overflow-x: auto;">
+                <!-- Mode HP: Kartu Ringkas Per Petugas (Tanpa Terpotong) -->
+                <div v-if="$q.screen.lt.md" class="column q-gutter-y-xs">
+                  <div
+                    v-for="p in perPetugasSummary"
+                    :key="p.key"
+                    class="q-pa-sm rounded-borders bg-grey-1"
+                    style="border: 1px solid #e2e8f0;"
+                  >
+                    <div class="row no-wrap items-center justify-between q-gutter-xs q-mb-xs">
+                      <div class="col row items-center q-gutter-xs" style="min-width: 0;">
+                        <span class="text-body2 text-weight-bold text-grey-9 ellipsis">{{ p.nama }}</span>
+                        <q-badge :color="p.unit_role === 'security' ? 'indigo-8' : 'teal-8'" style="font-size: 10px;">{{ p.unit_label }}</q-badge>
+                      </div>
+                      <div class="col-auto">
+                        <q-badge v-if="p.lupaPulangCount > 0" color="negative" style="font-size: 10px;">{{ p.lupaPulangCount }} belum pulang</q-badge>
+                        <q-badge v-else-if="p.sedangTugasCount > 0" color="blue-7" style="font-size: 10px;">Sedang bertugas</q-badge>
+                        <q-badge v-else color="positive" style="font-size: 10px;">Lengkap</q-badge>
+                      </div>
+                    </div>
+                    <div class="row q-col-gutter-xs">
+                      <div class="col-6">
+                        <div class="q-pa-xs rounded-borders bg-white" style="border: 1px solid #e2e8f0;">
+                          <div class="text-caption text-grey-6" style="font-size: 10px; line-height: 1.2;">Hadir</div>
+                          <div class="text-caption mono-num text-weight-bold text-teal-10" style="line-height: 1.3;">
+                            {{ p.hadir }}x <span class="text-grey-7 text-weight-regular">({{ p.shiftBreakdown }})</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="col-6">
+                        <div class="q-pa-xs rounded-borders bg-white" style="border: 1px solid #e2e8f0;">
+                          <div class="text-caption text-grey-6" style="font-size: 10px; line-height: 1.2;">Total Jam Kerja</div>
+                          <div class="text-caption mono-num text-weight-bold text-indigo-10" style="line-height: 1.3;">
+                            {{ p.totalJamLabel }} <span class="text-grey-7 text-weight-regular">· {{ p.pulang }}x plg</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div v-if="p.telatCount > 0" class="q-mt-xs row items-center q-gutter-xs">
+                      <q-badge color="negative" style="font-size: 10.5px;">Telat (&gt;15m): {{ p.telatCount }}x</q-badge>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Mode Laptop / Desktop: Tabel 7 Kolom Penuh -->
+                <table v-else class="full-width" style="border-collapse: collapse; font-size: 12.5px;">
                   <thead>
                     <tr style="background: #f1f5f9; color: #334155;">
                       <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Nama Petugas</th>
@@ -14234,7 +14280,7 @@ window.CompPresensi = {
               </div>
             </div>
 
-            <!-- Kartu Rekap Harian Per Shift (Kolom Terpisah: Nama, Jam Masuk, Jam Pulang, Durasi) -->
+            <!-- Kartu Rekap Harian Per Shift (Responsif HP & Laptop: Nama, Jam Masuk, Jam Pulang, Durasi) -->
             <div class="row q-col-gutter-md">
               <div
                 v-for="grp in groupedDailyPresensi"
@@ -14243,13 +14289,13 @@ window.CompPresensi = {
               >
                 <div class="full-height column rounded-borders bg-white overflow-hidden" style="border: 1px solid #cbd5e1;">
                   <!-- Header Hari, Tanggal - Shift -->
-                  <div class="row no-wrap items-center justify-between q-px-md q-py-sm" style="background: #f0fdfa; border-bottom: 1px solid #99f6e4;">
-                    <div class="row items-center q-gutter-xs">
-                      <q-icon name="event_note" size="18px" color="teal-9" />
-                      <span class="text-subtitle2 text-weight-bolder text-teal-10">{{ grp.headerTitle }}</span>
+                  <div class="row no-wrap items-center justify-between q-px-sm q-px-sm-md q-py-sm" style="background: #f0fdfa; border-bottom: 1px solid #99f6e4; gap: 6px;">
+                    <div class="col row no-wrap items-start q-gutter-xs" style="min-width: 0;">
+                      <q-icon name="event_note" size="18px" color="teal-9" class="col-auto q-mt-xs" />
+                      <div class="col text-subtitle2 text-weight-bolder text-teal-10" style="line-height: 1.25; word-break: break-word;">{{ grp.headerTitle }}</div>
                     </div>
-                    <div class="row no-wrap items-center q-gutter-xs no-print">
-                      <q-badge color="teal-9" class="q-px-sm">{{ grp.rows.length }} petugas</q-badge>
+                    <div class="col-auto row no-wrap items-center q-gutter-xs no-print">
+                      <q-badge color="teal-9" class="q-px-xs q-px-sm-sm">{{ grp.rows.length }} ptg</q-badge>
                       <q-btn
                         flat dense round size="sm"
                         color="green-8" icon="content_copy"
@@ -14260,91 +14306,183 @@ window.CompPresensi = {
                     </div>
                   </div>
 
-                  <!-- Tabel Rapi: Nama Petugas | Jam Masuk | Jam Pulang | Durasi -->
-                  <div class="col q-pa-xs q-pa-sm-sm" style="overflow-x: auto;">
-                    <table class="full-width" style="border-collapse: collapse; font-size: 12.5px; min-width: 440px;">
-                      <thead>
-                        <tr style="background: #f8fafc; color: #334155;">
-                          <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Nama Petugas</th>
-                          <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Jam Masuk</th>
-                          <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Jam Pulang</th>
-                          <th class="text-center q-pa-xs" style="border: 1px solid #e2e8f0; width: 78px;">Durasi</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr v-for="row in grp.rows" :key="row.id">
-                          <!-- Kolom Nama Petugas -->
-                          <td class="q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0; vertical-align: top;">
-                            <div class="text-weight-bold leading-tight" :class="row.lateMin > 0 ? 'text-negative' : 'text-grey-9'">
-                              {{ row.nama }}
-                            </div>
-                            <div v-if="row.masuk && row.masuk.catatan" class="text-caption text-grey-7 text-italic" style="font-size: 11px;">
-                              Masuk: {{ row.masuk.catatan }}
-                            </div>
-                            <div v-if="row.pulang && row.pulang.catatan" class="text-caption text-grey-7 text-italic" style="font-size: 11px;">
-                              Pulang: {{ row.pulang.catatan }}
-                            </div>
-                          </td>
+                  <!-- Isi Kartu: Mode HP (Kartu Sejajar Tanpa Potong) vs Mode Laptop (Tabel 4 Kolom) -->
+                  <div class="col q-pa-xs q-pa-sm-sm">
+                    <!-- Mode HP -->
+                    <div v-if="$q.screen.lt.sm" class="column q-gutter-y-xs">
+                      <div
+                        v-for="row in grp.rows"
+                        :key="row.id"
+                        class="q-pa-xs rounded-borders bg-grey-1"
+                        style="border: 1px solid #e2e8f0;"
+                      >
+                        <!-- Baris Atas: Nama Petugas + Durasi -->
+                        <div class="row no-wrap items-center justify-between q-gutter-xs q-mb-xs">
+                          <div class="col text-body2 text-weight-bold ellipsis" :class="row.lateMin > 0 ? 'text-negative' : 'text-grey-9'">
+                            {{ row.nama }}
+                          </div>
+                          <div class="col-auto">
+                            <q-badge v-if="row.durationMin > 0" color="indigo-9" class="mono-num q-px-xs">{{ formatDurationHM(row.durationMin) }}</q-badge>
+                            <q-badge v-else-if="!row.pulang && row.statusPulang === 'active'" outline color="blue-8" class="q-px-xs">Berjalan</q-badge>
+                            <span v-else class="text-caption text-grey-5">-</span>
+                          </div>
+                        </div>
 
-                          <!-- Kolom Jam Masuk -->
-                          <td class="q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0; vertical-align: top;">
-                            <div v-if="row.masuk" class="row no-wrap items-center justify-between q-gutter-xs">
-                              <div class="cursor-pointer" @click="openSelfiePreview(row.masuk)">
-                                <div class="mono-num" :class="row.lateMin > 0 ? 'text-negative text-weight-bold' : 'text-green-9 text-weight-bold'">
+                        <!-- Baris Bawah: Jam Masuk (Kiri) & Jam Pulang (Kanan) -->
+                        <div class="row q-col-gutter-xs">
+                          <div class="col-6">
+                            <div
+                              class="full-height q-pa-xs rounded-borders bg-white"
+                              :style="row.lateMin > 0 ? 'border: 1px solid #fca5a5; border-left: 3px solid #dc2626;' : 'border: 1px solid #bbf7d0; border-left: 3px solid #16a34a;'"
+                            >
+                              <div class="row no-wrap items-center justify-between">
+                                <span class="text-caption text-grey-7" style="font-size: 10px;">Jam Masuk</span>
+                                <div v-if="row.masuk" class="row no-wrap items-center no-print">
+                                  <q-btn flat dense round size="xs" color="teal-9" icon="photo_camera" @click="openSelfiePreview(row.masuk)" />
+                                  <q-btn v-if="canDelete" flat dense round size="xs" color="negative" icon="delete" @click="deletePresensi(row.masuk)" />
+                                </div>
+                              </div>
+                              <div v-if="row.masuk" class="cursor-pointer" @click="openSelfiePreview(row.masuk)">
+                                <div class="text-caption mono-num text-weight-bold" :class="row.lateMin > 0 ? 'text-negative' : 'text-green-9'">
                                   {{ shortTimeWib(row.masuk.waktu_wib) }} WIB
                                 </div>
-                                <div v-if="row.lateMin > 0" class="text-caption text-negative text-weight-bold" style="font-size: 10.5px;">
+                                <div v-if="row.lateMin > 0" class="text-caption text-negative text-weight-bold" style="font-size: 10px; line-height: 1.2;">
                                   Telat +{{ formatDurationHM(row.lateMin) }}
                                 </div>
-                                <div v-if="gpsConfig.enabled && row.masuk.status_lokasi === 'Di Luar Area'" class="text-caption text-deep-orange-9 text-weight-bold" style="font-size: 10.5px;">
+                                <div v-if="gpsConfig.enabled && row.masuk.status_lokasi === 'Di Luar Area'" class="text-caption text-deep-orange-9 text-weight-bold" style="font-size: 10px;">
                                   Luar Area
                                 </div>
                               </div>
-                              <div class="row no-wrap items-center no-print">
-                                <q-btn flat dense round size="xs" color="teal-9" icon="photo_camera" @click="openSelfiePreview(row.masuk)">
-                                  <q-tooltip>Selfie Masuk ({{ row.masuk.foto_size_kb || 0 }} KB)</q-tooltip>
-                                </q-btn>
-                                <q-btn v-if="canDelete" flat dense round size="xs" color="negative" icon="delete" @click="deletePresensi(row.masuk)">
-                                  <q-tooltip>Hapus Presensi Masuk</q-tooltip>
-                                </q-btn>
-                              </div>
+                              <div v-else class="text-caption text-grey-5">-</div>
                             </div>
-                            <span v-else class="text-grey-5">-</span>
-                          </td>
+                          </div>
 
-                          <!-- Kolom Jam Pulang -->
-                          <td class="q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0; vertical-align: top;">
-                            <div v-if="row.pulang" class="row no-wrap items-center justify-between q-gutter-xs">
-                              <div class="cursor-pointer" @click="openSelfiePreview(row.pulang)">
-                                <div class="mono-num text-deep-orange-9 text-weight-bold">
+                          <div class="col-6">
+                            <div
+                              class="full-height q-pa-xs rounded-borders bg-white"
+                              :style="!row.pulang && row.statusPulang === 'missing'
+                                ? 'border: 1px solid #fca5a5; border-left: 3px solid #dc2626;'
+                                : (!row.pulang ? 'border: 1px solid #bfdbfe; border-left: 3px solid #2563eb;' : 'border: 1px solid #fed7aa; border-left: 3px solid #ea580c;')"
+                            >
+                              <div class="row no-wrap items-center justify-between">
+                                <span class="text-caption text-grey-7" style="font-size: 10px;">Jam Pulang</span>
+                                <div v-if="row.pulang" class="row no-wrap items-center no-print">
+                                  <q-btn flat dense round size="xs" color="teal-9" icon="photo_camera" @click="openSelfiePreview(row.pulang)" />
+                                  <q-btn v-if="canDelete" flat dense round size="xs" color="negative" icon="delete" @click="deletePresensi(row.pulang)" />
+                                </div>
+                              </div>
+                              <div v-if="row.pulang" class="cursor-pointer" @click="openSelfiePreview(row.pulang)">
+                                <div class="text-caption mono-num text-deep-orange-9 text-weight-bold">
                                   {{ formatItemTimeLabel(row.pulang, grp.tanggal) }}
                                 </div>
-                                <div v-if="gpsConfig.enabled && row.pulang.status_lokasi === 'Di Luar Area'" class="text-caption text-negative text-weight-bold" style="font-size: 10.5px;">
+                                <div v-if="gpsConfig.enabled && row.pulang.status_lokasi === 'Di Luar Area'" class="text-caption text-negative text-weight-bold" style="font-size: 10px;">
                                   Luar Area
                                 </div>
                               </div>
-                              <div class="row no-wrap items-center no-print">
-                                <q-btn flat dense round size="xs" color="teal-9" icon="photo_camera" @click="openSelfiePreview(row.pulang)">
-                                  <q-tooltip>Selfie Pulang ({{ row.pulang.foto_size_kb || 0 }} KB)</q-tooltip>
-                                </q-btn>
-                                <q-btn v-if="canDelete" flat dense round size="xs" color="negative" icon="delete" @click="deletePresensi(row.pulang)">
-                                  <q-tooltip>Hapus Presensi Pulang</q-tooltip>
-                                </q-btn>
+                              <div v-else-if="row.statusPulang === 'missing'" class="text-caption text-negative text-weight-bold" style="font-size: 11px;">
+                                Belum pulang
+                              </div>
+                              <div v-else class="text-caption text-blue-8 text-weight-medium" style="font-size: 11px;">
+                                Sedang bertugas
                               </div>
                             </div>
-                            <q-badge v-else-if="row.statusPulang === 'missing'" color="negative" class="q-px-xs">Belum pulang</q-badge>
-                            <q-badge v-else color="blue-7" class="q-px-xs">Sedang bertugas</q-badge>
-                          </td>
+                          </div>
+                        </div>
 
-                          <!-- Kolom Durasi -->
-                          <td class="text-center q-pa-xs mono-num" style="border: 1px solid #e2e8f0; vertical-align: top;">
-                            <span v-if="row.durationMin > 0" class="text-weight-bold text-indigo-10">{{ formatDurationHM(row.durationMin) }}</span>
-                            <span v-else-if="!row.pulang && row.statusPulang === 'active'" class="text-caption text-blue-8 text-italic">Berjalan</span>
-                            <span v-else class="text-grey-5">-</span>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                        <div v-if="(row.masuk && row.masuk.catatan) || (row.pulang && row.pulang.catatan)" class="q-mt-xs text-caption text-grey-7 text-italic" style="font-size: 10.5px;">
+                          <span v-if="row.masuk && row.masuk.catatan">Masuk: {{ row.masuk.catatan }}</span>
+                          <span v-if="row.masuk && row.masuk.catatan && row.pulang && row.pulang.catatan"> · </span>
+                          <span v-if="row.pulang && row.pulang.catatan">Pulang: {{ row.pulang.catatan }}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Mode Tablet / Laptop: Tabel 4 Kolom Sejajar -->
+                    <div v-else style="overflow-x: auto;">
+                      <table class="full-width" style="border-collapse: collapse; font-size: 12.5px;">
+                        <thead>
+                          <tr style="background: #f8fafc; color: #334155;">
+                            <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Nama Petugas</th>
+                            <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Jam Masuk</th>
+                            <th class="text-left q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0;">Jam Pulang</th>
+                            <th class="text-center q-pa-xs" style="border: 1px solid #e2e8f0; width: 78px;">Durasi</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="row in grp.rows" :key="row.id">
+                            <!-- Kolom Nama Petugas -->
+                            <td class="q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0; vertical-align: top;">
+                              <div class="text-weight-bold leading-tight" :class="row.lateMin > 0 ? 'text-negative' : 'text-grey-9'">
+                                {{ row.nama }}
+                              </div>
+                              <div v-if="row.masuk && row.masuk.catatan" class="text-caption text-grey-7 text-italic" style="font-size: 11px;">
+                                Masuk: {{ row.masuk.catatan }}
+                              </div>
+                              <div v-if="row.pulang && row.pulang.catatan" class="text-caption text-grey-7 text-italic" style="font-size: 11px;">
+                                Pulang: {{ row.pulang.catatan }}
+                              </div>
+                            </td>
+
+                            <!-- Kolom Jam Masuk -->
+                            <td class="q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0; vertical-align: top;">
+                              <div v-if="row.masuk" class="row no-wrap items-center justify-between q-gutter-xs">
+                                <div class="cursor-pointer" @click="openSelfiePreview(row.masuk)">
+                                  <div class="mono-num" :class="row.lateMin > 0 ? 'text-negative text-weight-bold' : 'text-green-9 text-weight-bold'">
+                                    {{ shortTimeWib(row.masuk.waktu_wib) }} WIB
+                                  </div>
+                                  <div v-if="row.lateMin > 0" class="text-caption text-negative text-weight-bold" style="font-size: 10.5px;">
+                                    Telat +{{ formatDurationHM(row.lateMin) }}
+                                  </div>
+                                  <div v-if="gpsConfig.enabled && row.masuk.status_lokasi === 'Di Luar Area'" class="text-caption text-deep-orange-9 text-weight-bold" style="font-size: 10.5px;">
+                                    Luar Area
+                                  </div>
+                                </div>
+                                <div class="row no-wrap items-center no-print">
+                                  <q-btn flat dense round size="xs" color="teal-9" icon="photo_camera" @click="openSelfiePreview(row.masuk)">
+                                    <q-tooltip>Selfie Masuk ({{ row.masuk.foto_size_kb || 0 }} KB)</q-tooltip>
+                                  </q-btn>
+                                  <q-btn v-if="canDelete" flat dense round size="xs" color="negative" icon="delete" @click="deletePresensi(row.masuk)">
+                                    <q-tooltip>Hapus Presensi Masuk</q-tooltip>
+                                  </q-btn>
+                                </div>
+                              </div>
+                              <span v-else class="text-grey-5">-</span>
+                            </td>
+
+                            <!-- Kolom Jam Pulang -->
+                            <td class="q-pa-xs q-px-sm" style="border: 1px solid #e2e8f0; vertical-align: top;">
+                              <div v-if="row.pulang" class="row no-wrap items-center justify-between q-gutter-xs">
+                                <div class="cursor-pointer" @click="openSelfiePreview(row.pulang)">
+                                  <div class="mono-num text-deep-orange-9 text-weight-bold">
+                                    {{ formatItemTimeLabel(row.pulang, grp.tanggal) }}
+                                  </div>
+                                  <div v-if="gpsConfig.enabled && row.pulang.status_lokasi === 'Di Luar Area'" class="text-caption text-negative text-weight-bold" style="font-size: 10.5px;">
+                                    Luar Area
+                                  </div>
+                                </div>
+                                <div class="row no-wrap items-center no-print">
+                                  <q-btn flat dense round size="xs" color="teal-9" icon="photo_camera" @click="openSelfiePreview(row.pulang)">
+                                    <q-tooltip>Selfie Pulang ({{ row.pulang.foto_size_kb || 0 }} KB)</q-tooltip>
+                                  </q-btn>
+                                  <q-btn v-if="canDelete" flat dense round size="xs" color="negative" icon="delete" @click="deletePresensi(row.pulang)">
+                                    <q-tooltip>Hapus Presensi Pulang</q-tooltip>
+                                  </q-btn>
+                                </div>
+                              </div>
+                              <q-badge v-else-if="row.statusPulang === 'missing'" color="negative" class="q-px-xs">Belum pulang</q-badge>
+                              <q-badge v-else color="blue-7" class="q-px-xs">Sedang bertugas</q-badge>
+                            </td>
+
+                            <!-- Kolom Durasi -->
+                            <td class="text-center q-pa-xs mono-num" style="border: 1px solid #e2e8f0; vertical-align: top;">
+                              <span v-if="row.durationMin > 0" class="text-weight-bold text-indigo-10">{{ formatDurationHM(row.durationMin) }}</span>
+                              <span v-else-if="!row.pulang && row.statusPulang === 'active'" class="text-caption text-blue-8 text-italic">Berjalan</span>
+                              <span v-else class="text-grey-5">-</span>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -16675,12 +16813,14 @@ window.CompFinanceIpl = {
           :style="$q.screen.lt.sm ? 'height: 100dvh; max-height: 100dvh;' : 'width: 600px; max-width: 96vw; max-height: 90dvh;'"
           class="column no-wrap"
         >
-          <q-card-section class="bg-deep-purple-8 text-white row items-center justify-between col-auto">
-            <div>
+          <q-card-section class="bg-deep-purple-8 text-white row no-wrap items-center justify-between col-auto">
+            <div class="col q-pr-sm" style="min-width: 0;">
               <div class="text-subtitle1 text-weight-bold">Bayar Rapel / Pelunasan Multi-Bulan IPL</div>
               <div class="text-caption text-purple-1">Lunasi tunggakan bulan sebelumnya s/d bulan berjalan atau akhir tahun dengan 1 bukti transfer</div>
             </div>
-            <q-btn flat round dense icon="close" v-close-popup />
+            <div class="col-auto">
+              <q-btn flat round dense icon="close" v-close-popup />
+            </div>
           </q-card-section>
           <q-card-section class="col scroll">
             <q-form id="rapelIplForm" @submit.prevent="submitRapel" class="q-gutter-sm">
@@ -17520,6 +17660,7 @@ window.CompFinanceIpl = {
     const currentYear = currentYm.split('-')[0];
     const rapelDialog = ref(false);
     const loadingKk = ref(false);
+    const myHouseTarif = ref(0);
     const kkList = ref([]);
     const kkSearchFilter = ref('');
     const allHouseBills = ref([]);
@@ -17724,7 +17865,16 @@ window.CompFinanceIpl = {
     async function loadData() {
       loading.value = true;
       try {
-        rows.value = await SiwargaAPI.call('getTagihanIpl', { periode: filterPeriode.value || 'ALL' }) || [];
+        const reqs = [SiwargaAPI.call('getTagihanIpl', { periode: filterPeriode.value || 'ALL' })];
+        if (!canManage.value && myHouseTarif.value <= 0) {
+          reqs.push(SiwargaAPI.call('getMyProfile').catch(() => null));
+        }
+        const resArr = await Promise.all(reqs);
+        rows.value = resArr[0] || [];
+        if (resArr[1] && resArr[1].keluarga) {
+          const profNom = Number(resArr[1].keluarga.nominal_ipl || 0);
+          if (profNom > 0) myHouseTarif.value = profNom;
+        }
         if (props.autoOpenBillId) {
           const targetBill = rows.value.find(b => String(b.id) === String(props.autoOpenBillId));
           if (targetBill && (targetBill.status === 'Belum Bayar' || targetBill.status === 'Ditolak')) {
@@ -17887,7 +18037,8 @@ window.CompFinanceIpl = {
     function onSelectRapelKk(kkId) {
       const found = kkList.value.find(k => String(k.id) === String(kkId));
       if (found) {
-        rapelForm.nominal_per_bulan = Number(found.nominal_ipl || props.settings.nominal_ipl_default || 150000);
+        const kkNom = Number(found.nominal_ipl || 0);
+        rapelForm.nominal_per_bulan = kkNom > 0 ? kkNom : Number(props.settings.nominal_ipl_default || 150000);
       }
     }
 
@@ -17959,30 +18110,42 @@ window.CompFinanceIpl = {
       rapelForm.langsung_lunas = canManage.value;
       rapelForm.periode_mulai = currentYm;
       rapelForm.periode_selesai = currentYear + '-12';
-      rapelForm.nominal_per_bulan = Number(props.settings.nominal_ipl_default || 150000);
+      rapelForm.nominal_per_bulan = (!canManage.value && myHouseTarif.value > 0)
+        ? myHouseTarif.value
+        : Number(props.settings.nominal_ipl_default || 150000);
       rapelForm.kk_id = canManage.value ? '' : (props.user.kk_id || '');
       rapelDialog.value = true;
 
-      // Muat seluruh tagihan rumah agar preview otomatis mendeteksi bulan yang sudah Lunas
+      // Muat seluruh tagihan rumah + tarif IPL terbaru di profil/KK agar 100% sesuai
       loadingKk.value = true;
       try {
         const reqs = [SiwargaAPI.call('getTagihanIpl', { periode: 'ALL' })];
         if (canManage.value && !kkList.value.length) {
           reqs.push(SiwargaAPI.call('getWargaData'));
+        } else if (!canManage.value) {
+          reqs.push(SiwargaAPI.call('getMyProfile').catch(() => null));
         }
         const results = await Promise.all(reqs);
         allHouseBills.value = results[0] || [];
         if (canManage.value && results[1] && results[1].keluarga) {
           kkList.value = results[1].keluarga;
         }
-        // Untuk warga: jika punya tunggakan bulan terlama, otomatis jadikan "Dari Bulan"
+        // Untuk warga: ikuti tarif IPL dari Profil (data KK) & otomatis pilih tunggakan bulan terlama
         if (!canManage.value) {
+          const prof = results[1];
+          const profTarif = Number((prof && prof.keluarga && prof.keluarga.nominal_ipl) || 0);
+          if (profTarif > 0) {
+            myHouseTarif.value = profTarif;
+            rapelForm.nominal_per_bulan = profTarif;
+          }
           const unpaidMine = allHouseBills.value
             .filter(b => b.status !== 'Lunas' && b.periode)
             .sort((a, b) => String(a.periode).localeCompare(String(b.periode)));
           if (unpaidMine.length) {
             rapelForm.periode_mulai = unpaidMine[0].periode;
-            rapelForm.nominal_per_bulan = Number(unpaidMine[0].nominal || props.settings.nominal_ipl_default || 150000);
+            if (profTarif <= 0 && Number(unpaidMine[0].nominal || 0) > 0) {
+              rapelForm.nominal_per_bulan = Number(unpaidMine[0].nominal);
+            }
           }
         }
       } catch (err) {
@@ -18011,7 +18174,7 @@ window.CompFinanceIpl = {
       }
       const kkObj = kkList.value.find(k => String(k.id) === String(rapelForm.kk_id));
       const rumahLbl = kkObj ? (kkObj.no_rumah + ' (' + kkObj.kepala_keluarga + ')') : ((props.user && props.user.no_rumah) || '-');
-      const totalAmt = rapelPreview.value.payable.length * Number(rapelForm.nominal_per_bulan || 0);
+      const totalAmt = Number(rapelPreview.value.grandTotal || 0);
       Object.assign(confirmSummary, {
         rumah: rumahLbl,
         periode: rapelPreview.value.payable.length + ' Bulan (' + SiwargaAPI.formatPeriodsSummary(rapelPreview.value.payable) + ')',
@@ -18787,6 +18950,7 @@ window.CompFinanceIpl = {
       filterPeriode.value = SiwargaAPI.canManageFinance(props.user, props.settings) ? SiwargaAPI.currentPeriode() : '';
       filterStatus.value = 'Semua';
       selectedDeleteIds.value = [];
+      myHouseTarif.value = 0;
       loadData();
     });
 
